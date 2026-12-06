@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Volume Panel</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 10px 12px 18px; font: 12px/1.4 "Segoe UI", Arial, sans-serif; color: #d8d8d8; background: #2d2d2d; }
+  h3 { margin: 16px 0 6px; font-size: 12px; color: #fff; text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid #444; padding-bottom: 3px; }
+  h3:first-child { margin-top: 0; }
+  .card { border: 1px solid #484848; border-radius: 5px; padding: 8px 10px; margin: 8px 0; background: #333; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-weight: 600; color: #fff; }
+  .row { display: flex; align-items: center; margin: 6px 0; gap: 8px; }
+  .row > label.l { flex: 0 0 92px; color: #aaa; }
+  .row > .field { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; }
+  select, input[type=text], input[type=number] { width: 100%; box-sizing: border-box; background: #1f1f1f; color: #eee; border: 1px solid #555; border-radius: 3px; padding: 4px 6px; font: inherit; }
+  input[type=number] { width: 66px; flex: none; }
+  button { background: #444; color: #eee; border: 1px solid #666; border-radius: 3px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  button:hover { background: #555; }
+  button.danger { padding: 0 7px; font-size: 14px; line-height: 18px; }
+  .hint { color: #8a8a8a; font-size: 11px; margin: 2px 0 2px 100px; }
+  .hint.flat { margin-left: 0; }
+  .hidden { display: none !important; }
+  .preview { width: 44px; height: 44px; border: 1px solid #555; border-radius: 4px; background: #1f1f1f center/cover no-repeat; flex: none; }
+  .chk { flex: none; display: flex; gap: 5px; align-items: center; }
+</style>
+</head>
+<body>
+
+<h3>Turning the knob</h3>
+<div id="targets"></div>
+<div class="row"><button id="addTarget">+ Add target</button>
+  <span class="hint flat" id="groupHint">Add more than one target, then set a press action to "Switch to next target".</span></div>
+<div class="row"><label class="chk"><input type="checkbox" id="invert"> Reverse turn direction</label></div>
+
+<h3>Pressing the knob</h3>
+<div id="shortPanel"></div>
+
+<h3>Holding the knob</h3>
+<div id="longPanel"></div>
+<div class="row hidden" id="rowLongMs"><label class="l">Hold time</label>
+  <div class="field"><input type="number" id="longMs" min="250" max="2000" step="50"> <span>ms</span></div></div>
+<div class="hint flat">With a hold action set, the press action fires when you let go.</div>
+
+<input type="file" id="filePicker" accept="image/*" class="hidden">
+<input type="file" id="exePicker" accept=".exe" class="hidden">
+
+<script>
+var ws = null, myUUID = null, actionInfo = null, S = null, lists = { apps: [], devices: [] }, pickIdx = -1;
+
+var MODE_LABELS = { focus: 'Focused app (follows the active window)', app: 'A specific app', master: 'Master volume (default output)', mic: 'Microphone (default input)', brightness: 'Screen brightness', desktop: 'Virtual desktops (turn to switch)', altab: 'Open apps (like Alt+Tab)', tabs: 'Browser tabs (Ctrl+Tab)', none: 'Nothing' };
+var ACTION_LABELS = [
+  ['none', 'Nothing'], ['cycle', 'Switch to next target'], ['mute_target', 'Mute / unmute this target'],
+  ['mute_master', 'Mute / unmute master volume'], ['mute_mic', 'Mute / unmute microphone'],
+  ['playpause', 'Play / Pause media'], ['next', 'Next track'], ['prev', 'Previous track'], ['stop', 'Stop media'],
+  ['toggle_device', 'Switch between two output devices'], ['launch', 'Open an app, file, folder or website'],
+  ['hotkey', 'Send a keyboard shortcut'],
+  ['lock', 'Lock the PC'], ['sleep', 'Put the PC to sleep'], ['shutdown', 'Shut down the PC (15 s countdown, repeat to cancel)']
+];
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function defTarget() {
+  return { mode: 'focus', app: '', label: '', step: 2, minTrim: 0, maxTrim: 100, curve: 'linear', iconMode: 'card', customIcon: '', showText: true, onlyApp: 'chrome.exe', outputIcon: 'auto' };
+}
+function defAction() { return { action: 'none', deviceA: '', deviceB: '', path: '', hotkey: '' }; }
+
+function normalize(raw) {
+  raw = raw || {};
+  var out = { targets: [], invert: raw.invert === true || raw.invert === 'true', short: defAction(), long: defAction(), longMs: 550 };
+  if (Array.isArray(raw.targets) && raw.targets.length) {
+    out.targets = raw.targets.map(function (t) { return Object.assign(defTarget(), t); });
+  } else {
+    var t = defTarget();
+    if (raw.dialMode) t.mode = raw.dialMode;
+    if (raw.appName) t.app = raw.appName;
+    ['step', 'minTrim', 'maxTrim', 'curve'].forEach(function (k) { if (raw[k] !== undefined) t[k] = raw[k]; });
+    if (raw.showTitle === false || raw.showTitle === 'false') t.showText = false;
+    out.targets = [t];
+  }
+  if (raw.short) out.short = Object.assign(defAction(), raw.short);
+  else if (raw.pressMode && raw.pressMode !== 'none') out.short = Object.assign(defAction(), { action: raw.pressMode, deviceA: raw.deviceA || '', deviceB: raw.deviceB || '', path: raw.launchPath || '' });
+  if (raw.long) out.long = Object.assign(defAction(), raw.long);
+  if (raw.longMs) out.longMs = raw.longMs;
+  return out;
+}
+
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfoStr) {
+  myUUID = uuid;
+  try { actionInfo = JSON.parse(actionInfoStr); } catch (e) { actionInfo = {}; }
+  S = normalize(actionInfo.payload && actionInfo.payload.settings);
+  ws = new WebSocket('ws://127.0.0.1:' + port);
+  ws.onopen = function () {
+    ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+    renderAll();
+    requestLists();
+  };
+  ws.onmessage = function (e) {
+    var msg; try { msg = JSON.parse(e.data); } catch (x) { return; }
+    if (msg.event === 'didReceiveSettings') {
+      // The host echoes our own saves back; only redraw when something really changed.
+      var incoming = normalize(msg.payload && msg.payload.settings);
+      if (JSON.stringify(incoming) !== JSON.stringify(S)) { S = incoming; renderAll(); }
+    }
+    else if (msg.event === 'sendToPropertyInspector') {
+      lists = { apps: (msg.payload && msg.payload.apps) || [], devices: (msg.payload && msg.payload.devices) || [] };
+      renderAll();
+    }
+  };
+}
+
+function requestLists() {
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ event: 'sendToPlugin', action: actionInfo.action, context: myUUID, payload: { cmd: 'list' } }));
+}
+
+function save() {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: 'setSettings', context: myUUID, payload: S }));
+}
+
+// ---------------------------------------------------------------- targets
+function modeOptions(sel) {
+  return Object.keys(MODE_LABELS).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + MODE_LABELS[k] + '</option>'; }).join('');
+}
+
+function targetCard(t, i) {
+  var many = S.targets.length > 1;
+  var showApp = t.mode === 'app';
+  var showTune = ['none', 'desktop', 'altab', 'tabs'].indexOf(t.mode) < 0;
+  var showLabel = t.mode !== 'none';
+  var showOnly = t.mode === 'tabs';
+  var preview = t.iconMode === 'custom' && t.customIcon ? 'background-image:url(data:image/png;base64,' + t.customIcon + ')' : '';
+  var appDl = lists.apps.map(function (a) { return '<option value="' + esc(a) + '">'; }).join('');
+  return '' +
+  '<div class="card" data-i="' + i + '">' +
+    '<div class="card-head"><span>Target ' + (i + 1) + '</span>' + (many ? '<button class="danger" data-act="remove" title="Remove this target">&times;</button>' : '') + '</div>' +
+    '<div class="row"><label class="l">Controls</label><div class="field"><select data-k="mode">' + modeOptions(t.mode) + '</select></div></div>' +
+    '<div class="row' + (showApp ? '' : ' hidden') + '"><label class="l">App</label><div class="field">' +
+      '<input type="text" data-k="app" list="apps' + i + '" placeholder="e.g. chrome.exe" value="' + esc(t.app) + '"><datalist id="apps' + i + '">' + appDl + '</datalist>' +
+      '<button data-act="pickexe" title="Pick the app\'s .exe file in File Explorer">Browse…</button>' +
+      '<button data-act="refresh" title="Reload the list of apps that are making sound">Refresh</button></div></div>' +
+    '<div class="row' + (showOnly ? '' : ' hidden') + '"><label class="l">Only in app</label><div class="field"><input type="text" data-k="onlyApp" placeholder="chrome.exe (blank = any app)" value="' + esc(t.onlyApp) + '"></div></div>' +
+    '<div class="hint' + (showOnly ? '' : ' hidden') + '">Tab switching is only sent while this app is in front. Use msedge.exe for Edge, firefox.exe for Firefox.</div>' +
+    '<div class="row' + (showLabel ? '' : ' hidden') + '"><label class="l">Label</label><div class="field"><input type="text" data-k="label" maxlength="20" placeholder="(automatic)" value="' + esc(t.label) + '"></div></div>' +
+    '<div class="row' + (showTune ? '' : ' hidden') + '"><label class="l">Step per tick</label><div class="field"><input type="number" data-k="step" min="0.5" max="25" step="0.5" value="' + esc(t.step) + '"> <span>%</span></div></div>' +
+    '<div class="row' + (showTune ? '' : ' hidden') + '"><label class="l">' + (t.mode === 'brightness' ? 'Brightness range' : 'Volume range') + '</label><div class="field"><input type="number" data-k="minTrim" min="0" max="100" value="' + esc(t.minTrim) + '"> <span>to</span> <input type="number" data-k="maxTrim" min="0" max="100" value="' + esc(t.maxTrim) + '"> <span>%</span></div></div>' +
+    '<div class="row' + (showTune ? '' : ' hidden') + '"><label class="l">Curve</label><div class="field"><select data-k="curve"><option value="linear"' + (t.curve === 'linear' ? ' selected' : '') + '>Linear</option><option value="log"' + (t.curve === 'log' ? ' selected' : '') + '>Audio taper (finer at low volume)</option></select></div></div>' +
+    '<div class="row' + (t.mode === 'master' ? '' : ' hidden') + '"><label class="l">Output picture</label><div class="field"><select data-k="outputIcon">' +
+      [['auto', 'Automatic (by output device)'], ['speakers', 'Always speakers'], ['headphones', 'Always headphones'], ['headset', 'Always headset']].map(function (o) { return '<option value="' + o[0] + '"' + ((t.outputIcon || 'auto') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="row"><label class="l">Picture</label><div class="field"><select data-k="iconMode">' +
+      '<option value="card"' + (t.iconMode === 'card' ? ' selected' : '') + '>Card: name, icon, % and level bar</option>' +
+      '<option value="auto"' + (t.iconMode === 'auto' ? ' selected' : '') + '>Icon only (automatic)</option>' +
+      '<option value="custom"' + (t.iconMode === 'custom' ? ' selected' : '') + '>My own image</option>' +
+      '<option value="default"' + (t.iconMode === 'default' ? ' selected' : '') + '>Plugin default</option></select></div></div>' +
+    '<div class="row' + (t.iconMode === 'custom' ? '' : ' hidden') + '"><label class="l"></label><div class="field">' +
+      '<div class="preview" style="' + preview + '"></div><button data-act="pick">Choose image…</button>' +
+      (t.customIcon ? '<button data-act="clearimg">Clear</button>' : '') + '</div></div>' +
+    '<div class="row' + (showLabel ? '' : ' hidden') + '"><label class="chk"><input type="checkbox" data-k="showText"' + (t.showText ? ' checked' : '') + '> Show name and volume on the screen</label></div>' +
+  '</div>';
+}
+
+function renderTargets() {
+  $('targets').innerHTML = S.targets.map(targetCard).join('');
+  $('addTarget').classList.toggle('hidden', S.targets.length >= 8);
+  $('groupHint').classList.toggle('hidden', S.targets.length >= 8);
+}
+
+// ---------------------------------------------------------------- press panels
+function devOptions(sel) {
+  var o = '<option value="">(choose a device)</option>';
+  var found = false;
+  lists.devices.forEach(function (d) {
+    if (d.id === sel) found = true;
+    o += '<option value="' + esc(d.id) + '"' + (d.id === sel ? ' selected' : '') + '>' + esc(d.name) + (d.default ? '  [current default]' : '') + '</option>';
+  });
+  if (sel && !found) o += '<option value="' + esc(sel) + '" selected>(saved device)</option>';
+  return o;
+}
+
+function actionPanel(a, which) {
+  var opts = ACTION_LABELS.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === a.action ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
+  return '' +
+  '<div data-which="' + which + '">' +
+    '<div class="row"><label class="l">Action</label><div class="field"><select data-a="action">' + opts + '</select></div></div>' +
+    '<div class="row' + (a.action === 'toggle_device' ? '' : ' hidden') + '"><label class="l">Device A</label><div class="field"><select data-a="deviceA">' + devOptions(a.deviceA) + '</select></div></div>' +
+    '<div class="row' + (a.action === 'toggle_device' ? '' : ' hidden') + '"><label class="l">Device B</label><div class="field"><select data-a="deviceB">' + devOptions(a.deviceB) + '</select></div></div>' +
+    '<div class="hint' + (a.action === 'toggle_device' ? '' : ' hidden') + '">Each time switches to whichever one is not the current default.</div>' +
+    '<div class="row' + (a.action === 'launch' ? '' : ' hidden') + '"><label class="l">Path or link</label><div class="field"><input type="text" data-a="path" placeholder="C:\\Path\\App.exe  or  https://example.com" value="' + esc(a.path) + '"></div></div>' +
+    '<div class="row' + (a.action === 'hotkey' ? '' : ' hidden') + '"><label class="l">Shortcut</label><div class="field"><input type="text" data-a="hotkey" placeholder="ctrl+shift+m" value="' + esc(a.hotkey) + '"></div></div>' +
+    '<div class="hint' + (a.action === 'shutdown' ? '' : ' hidden') + '">Starts a 15 second countdown and shows a warning on the screen. Trigger it again within 15 seconds to cancel. Best used as a hold action.</div>' +
+    '<div class="hint' + (a.action === 'hotkey' ? '' : ' hidden') + '">Keys joined with +, for example ctrl+alt+f5 or win+d. Cannot type into windows running as administrator.</div>' +
+  '</div>';
+}
+
+function renderPress() {
+  $('shortPanel').innerHTML = actionPanel(S.short, 'short');
+  $('longPanel').innerHTML = actionPanel(S.long, 'long');
+  $('rowLongMs').classList.toggle('hidden', S.long.action === 'none');
+  $('longMs').value = S.longMs;
+}
+
+function renderAll() {
+  if (!S) return;
+  renderTargets();
+  renderPress();
+  $('invert').checked = !!S.invert;
+}
+
+// ---------------------------------------------------------------- events
+$('targets').addEventListener('change', onTargetEdit);
+$('targets').addEventListener('input', function (e) { if (e.target.type === 'text') onTargetEdit(e, true); });
+$('targets').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var card = e.target.closest('[data-i]'); var i = card ? parseInt(card.getAttribute('data-i'), 10) : -1;
+  var act = b.getAttribute('data-act');
+  if (act === 'remove') { S.targets.splice(i, 1); save(); renderAll(); }
+  else if (act === 'refresh') requestLists();
+  else if (act === 'pickexe') { pickIdx = i; $('exePicker').value = ''; $('exePicker').click(); }
+  else if (act === 'pick') { pickIdx = i; $('filePicker').value = ''; $('filePicker').click(); }
+  else if (act === 'clearimg') { S.targets[i].customIcon = ''; save(); renderAll(); }
+});
+
+function onTargetEdit(e, typing) {
+  var el = e.target, k = el.getAttribute('data-k'); if (!k) return;
+  var card = el.closest('[data-i]'); var i = parseInt(card.getAttribute('data-i'), 10);
+  var t = S.targets[i];
+  var v = el.type === 'checkbox' ? el.checked : el.value;
+  if (['step', 'minTrim', 'maxTrim'].indexOf(k) >= 0) { var n = parseFloat(v); if (isNaN(n)) return; v = n; }
+  t[k] = v;
+  save();
+  if (!typing && (k === 'mode' || k === 'iconMode')) renderAll();
+}
+
+$('addTarget').addEventListener('click', function () {
+  if (S.targets.length >= 8) return;
+  var t = defTarget(); t.mode = 'app';
+  S.targets.push(t); save(); renderAll();
+});
+$('invert').addEventListener('change', function () { S.invert = $('invert').checked; save(); });
+
+function onActionEdit(e) {
+  var el = e.target, k = el.getAttribute('data-a'); if (!k) return;
+  var which = el.closest('[data-which]').getAttribute('data-which');
+  S[which][k] = el.value;
+  save();
+  if (k === 'action') renderAll();
+}
+['shortPanel', 'longPanel'].forEach(function (id) {
+  $(id).addEventListener('change', onActionEdit);
+  $(id).addEventListener('input', function (e) { if (e.target.type === 'text') onActionEdit(e); });
+});
+$('longMs').addEventListener('change', function () { var n = parseFloat($('longMs').value); if (!isNaN(n)) { S.longMs = Math.max(250, Math.min(2000, n)); save(); } });
+
+// Picking an .exe in File Explorer: apps are matched by file name, so keep just the name.
+$('exePicker').addEventListener('change', function () {
+  var f = $('exePicker').files && $('exePicker').files[0];
+  if (!f || pickIdx < 0 || !S.targets[pickIdx]) return;
+  S.targets[pickIdx].app = f.name;
+  save(); renderAll();
+});
+
+// Resize a chosen picture to a small square PNG so it fits in the saved settings.
+$('filePicker').addEventListener('change', function () {
+  var f = $('filePicker').files && $('filePicker').files[0]; if (!f || pickIdx < 0) return;
+  var idx = pickIdx;
+  var url = URL.createObjectURL(f);
+  var img = new Image();
+  img.onload = function () {
+    var size = 112, c = document.createElement('canvas'); c.width = size; c.height = size;
+    var x = c.getContext('2d');
+    x.fillStyle = '#181a20'; x.fillRect(0, 0, size, size);
+    var s = Math.max(size / img.width, size / img.height);       // fill the square, centered
+    var w = img.width * s, h = img.height * s;
+    x.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+    var data = c.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+    URL.revokeObjectURL(url);
+    if (S.targets[idx]) { S.targets[idx].customIcon = data; S.targets[idx].iconMode = 'custom'; save(); renderAll(); }
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); };
+  img.src = url;
+});
+</script>
+</body>
+</html>

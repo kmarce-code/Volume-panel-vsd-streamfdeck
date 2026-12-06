@@ -1,0 +1,47 @@
+{
+  "Actions": [
+    {
+      "Icon": "static/knob.png",
+      "Name": "Volume Knob",
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "static/knob.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "9"
+        }
+      ],
+      "Settings": {},
+      "Controllers": [
+        "Knob"
+      ],
+      "UserTitleEnabled": true,
+      "SupportedInMultiActions": false,
+      "Tooltip": "Turn: change volume (focused app, specific app, master or mic). Press / long press: switch target, mute, media keys, switch output device, launch, hotkey.",
+      "UUID": "com.volumepanel.streamdock.knob",
+      "PropertyInspectorPath": "propertyInspector/index.html"
+    }
+  ],
+  "SDKVersion": 1,
+  "Author": "Volume Panel",
+  "Name": "Volume Panel",
+  "Icon": "static/plugin.png",
+  "CodePathWin": "plugin/index.js",
+  "Description": "PC Panel style volume control: focused-app, per-app, master and mic volume on a knob, with switchable targets, app icons, and configurable press and long-press actions.",
+  "Category": "Volume Panel",
+  "CategoryIcon": "static/plugin.png",
+  "Version": "1.6.1",
+  "URL": "https://example.invalid/",
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "3.10.188.226"
+  },
+  "Nodejs": {
+    "Version": "20"
+  }
+}
