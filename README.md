@@ -24,4 +24,5 @@ Turn your Stream Dock knobs into a proper audio mixer, the way a PC Panel works.
 
 
 
-
+Requirements: Windows 10 or later. Tested on Windows 10 and the Stream Dock N4 Pro.
+Note: external monitor brightness needs DDC/CI support.
