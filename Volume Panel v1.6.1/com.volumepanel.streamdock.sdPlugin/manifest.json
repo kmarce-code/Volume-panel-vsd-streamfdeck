@@ -17,13 +17,13 @@
       ],
       "UserTitleEnabled": true,
       "SupportedInMultiActions": false,
-      "Tooltip": "Turn: change volume (focused app, specific app, master or mic). Press / long press: switch target, mute, media keys, switch output device, launch, hotkey.",
+      "Tooltip": "Turn: change volume, change screen brightness(when applicable), cycle bropwser tab,cycle virtual desktop (focused app, specific app, master or mic). Press / long press: switch target, mute, media keys, switch output device, launch, hotkey.",
       "UUID": "com.volumepanel.streamdock.knob",
       "PropertyInspectorPath": "propertyInspector/index.html"
     }
   ],
   "SDKVersion": 1,
-  "Author": "Volume Panel",
+  "Author": "kmarce-code",
   "Name": "Volume Panel",
   "Icon": "static/plugin.png",
   "CodePathWin": "plugin/index.js",
@@ -31,7 +31,7 @@
   "Category": "Volume Panel",
   "CategoryIcon": "static/plugin.png",
   "Version": "1.6.1",
-  "URL": "https://example.invalid/",
+  "URL": "https://github.com/kmarce-code/Volume-panel-vsd-streamfdeck",
   "OS": [
     {
       "Platform": "windows",

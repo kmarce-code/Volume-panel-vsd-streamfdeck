@@ -1,0 +1,16 @@
+VOLUME PANEL (com.volumepanel.streamdock.sdPlugin) - changelog
+Keep one zip per release in this folder: "Volume Panel vX.Y.Z.zip". Roll back by unzipping an older one into
+%APPDATA%\HotSpot\StreamDock\plugins\ (replace the folder) and fully restarting VSD Craft + Watcher.
+
+1.6.1  Headset detection also goes by device name; new "Output picture" setting on Master (auto, speakers, headphones, headset); logs the detected output device.
+1.6.0  Master icon follows the output device: headphones and headset get their own icons (speakers unchanged).
+1.5.0  Briefly shows the input mode name when the knob press cycles targets (about 1.3 s).
+1.4.2  Browser tab knob focuses the top-most, current-desktop window of the chosen app.
+1.4.1  Browser tab knob briefly brings the browser forward, then returns focus.
+1.4.0  New knob targets: screen brightness, virtual desktops, Alt+Tab open apps, browser tabs.
+1.3.0  Card layout (name, icon, level bar), mute-aware icons, Browse for .exe, lock/sleep/shutdown actions,
+       looser app matching, volume cache.
+(1.0-1.2 not archived.)
+
+POWER PANEL (com.powerpanel.streamdock.sdPlugin)
+1.0.0  Keys for lock, sleep, hibernate, shutdown, restart, sign out (arm-then-confirm for the risky ones).
