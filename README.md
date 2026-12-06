@@ -8,11 +8,11 @@ Built with the help of Claude (Anthropic)
 NAME
 Volume Panel
 
-SHORT DESCRIPTION (one line)
+
 PC Panel-style knob control: focused-app, per-app, master and mic volume, plus brightness, desktops, Alt+Tab and browser tabs.
 
-DESCRIPTION
-Turn your Stream Dock knobs into a proper audio mixer, the way a PC Panel works.
+#DESCRIPTION
+Turn your Stream Dock knobs into a proper audio mixer.
 
 - Focused app: the knob follows whichever app you are using, with its icon and name
 - Specific app: lock a knob to one program such as Discord or Chrome
