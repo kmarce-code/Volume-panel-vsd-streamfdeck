@@ -1,7 +1,8 @@
 # Volume-panel-vsd-streamdeck
 
-
-
+#author
+Kmarce-code
+Built with the help of Claude (Anthropic)
 
 # description
 NAME
