@@ -22,15 +22,6 @@ Turn your Stream Dock knobs into a proper audio mixer, the way a PC Panel works.
 - Extras on the dial: screen brightness, virtual desktop switching, Alt+Tab through open apps, and browser tab switching
 - Knob screens show the app name, icon, percentage and a level bar
 
-Requirements: Windows 10 or later. Tested on Windows 10 and the Stream Dock N4 Pro.
-Note: external monitor brightness needs DDC/CI support.
 
-TAGS
-volume, audio, mixer, knob, dial, microphone, brightness, discord, windows
 
-BEFORE YOU SUBMIT - fix these in manifest.json
-- "URL": still the placeholder https://example.invalid/ . Put your GitHub repo link there.
-- "Author": currently "Volume Panel". Use your name or handle.
-- Tooltip on the knob action: mentions only volume. Update it to cover the new targets.
-- Add a LICENSE file. If you contribute to VSDinside's plugins repo it is GPL-3.0.
-- Add 2 or 3 screenshots of the knob screens (the mockup PNG can be a starting point).
+
