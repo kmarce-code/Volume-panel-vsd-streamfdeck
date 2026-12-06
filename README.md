@@ -1,4 +1,4 @@
-# Volume-panel-vsd-streamdeck
+# Volume-panel-vsd-streamdeck v1.6.1
 
 #author
 Kmarce-code
